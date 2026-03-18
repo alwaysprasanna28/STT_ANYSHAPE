@@ -100,7 +100,7 @@ That script follows the vendored Mask3D setup and installs:
 
 - `torch==1.12.1+cu113`
 - `torchvision==0.13.1+cu113`
-- `torch-scatter`
+- `torch-scatter` via `pip --no-build-isolation` so it can see the installed `torch`
 - pinned `detectron2`
 - `MinkowskiEngine`
 - ScanNet `Segmentator`
@@ -120,7 +120,7 @@ source .venv-mask3d/bin/activate
 
 uv pip install pip setuptools wheel ninja cython
 uv pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
-uv pip install torch-scatter -f https://data.pyg.org/whl/torch-1.12.1+cu113.html
+python -m pip install --no-build-isolation torch-scatter -f https://data.pyg.org/whl/torch-1.12.1+cu113.html
 uv pip install -r Mask3D/requirements-uv.txt
 uv pip install 'git+https://github.com/facebookresearch/detectron2.git@710e7795d0eeadf9def0e7ef957eea13532e34cf' --no-deps
 

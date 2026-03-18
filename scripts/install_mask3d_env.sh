@@ -7,6 +7,7 @@ VENV_DIR="${MASK3D_VENV_DIR:-${VIRTUAL_ENV:-}}"
 CUDA_WHL_TAG="${MASK3D_CUDA_WHL_TAG:-cu113}"
 TORCH_VERSION="${MASK3D_TORCH_VERSION:-1.12.1+${CUDA_WHL_TAG}}"
 TORCHVISION_VERSION="${MASK3D_TORCHVISION_VERSION:-0.13.1+${CUDA_WHL_TAG}}"
+TORCH_SCATTER_SPEC="${MASK3D_TORCH_SCATTER_SPEC:-torch-scatter}"
 TORCH_SCATTER_WHL="${MASK3D_TORCH_SCATTER_WHL:-https://data.pyg.org/whl/torch-1.12.1+cu113.html}"
 DETECTRON2_REF="${MASK3D_DETECTRON2_REF:-710e7795d0eeadf9def0e7ef957eea13532e34cf}"
 MINKOWSKI_REF="${MASK3D_MINKOWSKI_REF:-02fc608bea4c0549b0a7b00ca1bf15dee4a0b228}"
@@ -55,7 +56,7 @@ uv pip install --python "$VENV_PYTHON" pip setuptools wheel ninja cython
 uv pip install --python "$VENV_PYTHON" \
   "torch==${TORCH_VERSION}" "torchvision==${TORCHVISION_VERSION}" \
   --extra-index-url "https://download.pytorch.org/whl/${CUDA_WHL_TAG}"
-uv pip install --python "$VENV_PYTHON" torch-scatter -f "$TORCH_SCATTER_WHL"
+"$VENV_PYTHON" -m pip install --no-build-isolation "$TORCH_SCATTER_SPEC" -f "$TORCH_SCATTER_WHL"
 uv pip install --python "$VENV_PYTHON" -r "$REQUIREMENTS_FILE"
 uv pip install --python "$VENV_PYTHON" \
   "git+https://github.com/facebookresearch/detectron2.git@${DETECTRON2_REF}" --no-deps
