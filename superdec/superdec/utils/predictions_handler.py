@@ -80,12 +80,23 @@ class PredictionHandler:
 
     def get_segmented_pc(self, index):
         if isinstance(self.assign_matrix, torch.Tensor):
-            assign_matrix = assign_matrix.cpu().numpy()[index]
+            assign_matrix = self.assign_matrix.cpu().numpy()[index]
         else:
             assign_matrix = self.assign_matrix[index]
-        P = assign_matrix.shape[1]
+
+        exist = self.exist[index]
+        if isinstance(exist, torch.Tensor):
+            exist = exist.cpu().numpy()
+        exist = np.asarray(exist).reshape(-1)
+
+        active_primitives = np.flatnonzero(exist > 0.5)
+        if active_primitives.size > 0:
+            assign_matrix = assign_matrix[:, active_primitives]
+            colors = self.colors[active_primitives]
+        else:
+            colors = self.colors
+
         segmentation = np.argmax(assign_matrix, axis=1)
-        colors = generate_ncolors(P)
         colored_pc = colors[segmentation]
 
         pc_o3d = o3d.geometry.PointCloud()
@@ -140,6 +151,8 @@ class PredictionHandler:
                     f_colors.append(np.ones((faces_cur.shape[0],3)) * cur_color)
 
                 os_vertices += len(vertices_cur)
+        if not vertices:
+            return None
         vertices = np.concatenate(vertices)
         faces = np.concatenate(faces)
         if colors:

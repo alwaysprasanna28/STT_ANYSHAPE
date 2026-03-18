@@ -13,7 +13,6 @@ from omegaconf import OmegaConf
 
 from superdec.data.dataloader import (
     denormalize_outdict,
-    denormalize_points,
     normalize_points,
 )
 from superdec.data.transform import rotate_around_axis
@@ -290,15 +289,10 @@ def infer_frame(
             np.asarray([scale], dtype=np.float32),
             args.z_up,
         )
-        points_denorm = denormalize_points(
-            points_tensor.cpu(),
-            np.asarray([translation], dtype=np.float32),
-            np.asarray([scale], dtype=np.float32),
-            args.z_up,
-        )
     infer_ms = (time.perf_counter() - started) * 1000.0
 
-    pred_handler = PredictionHandler.from_outdict(outdict, points_denorm, ["live_frame"])
+    points_display = torch.from_numpy(points_world).unsqueeze(0).float()
+    pred_handler = PredictionHandler.from_outdict(outdict, points_display, ["live_frame"])
     segmented_pc = pred_handler.get_segmented_pcs()[0]
     meshes = pred_handler.get_meshes(resolution=args.mesh_resolution)
     mesh = meshes[0] if meshes else None
@@ -362,6 +356,7 @@ def main() -> None:
 
     print("Streaming from RealSense. Open the Viser URL shown above to inspect results.")
     print("Press Ctrl+C to stop.")
+    print("SuperDec expects a single object or a pre-segmented object cloud, not a raw scene.")
 
     try:
         while True:
