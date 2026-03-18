@@ -118,7 +118,7 @@ export TORCH_CUDA_ARCH_LIST="6.0 6.1 6.2 7.0 7.2 7.5 8.0 8.6"
 uv venv --python 3.10.9 .venv-mask3d
 source .venv-mask3d/bin/activate
 
-uv pip install pip setuptools wheel ninja cython
+uv pip install pip 'setuptools<81' wheel ninja cython packaging
 uv pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
 python -m pip install --no-build-isolation torch-scatter -f https://data.pyg.org/whl/torch-1.12.1+cu113.html
 uv pip install -r Mask3D/requirements-uv.txt

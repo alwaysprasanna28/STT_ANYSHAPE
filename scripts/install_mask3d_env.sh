@@ -52,7 +52,7 @@ mkdir -p "$MASK3D_DIR/third_party"
 
 VENV_PYTHON="$VENV_DIR/bin/python"
 
-uv pip install --python "$VENV_PYTHON" pip setuptools wheel ninja cython
+uv pip install --python "$VENV_PYTHON" pip "setuptools<81" wheel ninja cython packaging
 uv pip install --python "$VENV_PYTHON" \
   "torch==${TORCH_VERSION}" "torchvision==${TORCHVISION_VERSION}" \
   --extra-index-url "https://download.pytorch.org/whl/${CUDA_WHL_TAG}"
