@@ -90,7 +90,22 @@ From the repo root:
 
 This populates [superdec/checkpoints/](/home/prasanna/code_test/STT_anyshape/superdec/checkpoints).
 
-### 2. Sanity Check SuperDec on a Single Object
+### 2. Download a Mask3D Checkpoint
+
+For the integrated scene pipeline, the default dataset is `scannet`, so a good starting point is the published `ScanNet val` checkpoint from [Mask3D/README.md](/home/prasanna/code_test/STT_anyshape/Mask3D/README.md#L178).
+
+From the repo root:
+
+```bash
+mkdir -p checkpoints/mask3d
+
+wget -O checkpoints/mask3d/scannet_val.ckpt \
+  https://omnomnom.vision.rwth-aachen.de/data/mask3d/checkpoints/scannet/scannet_val.ckpt
+```
+
+You can then pass that file with `--mask3d-checkpoint /home/prasanna/code_test/STT_anyshape/checkpoints/mask3d/scannet_val.ckpt`.
+
+### 3. Sanity Check SuperDec on a Single Object
 
 ```bash
 ./scripts/demo_viser.sh
@@ -98,7 +113,7 @@ This populates [superdec/checkpoints/](/home/prasanna/code_test/STT_anyshape/sup
 
 This is the fastest way to confirm the SuperDec side is working before adding Mask3D.
 
-### 3. Live RealSense Single-Object Run
+### 4. Live RealSense Single-Object Run
 
 ```bash
 ./scripts/demo_realsense.sh \
@@ -109,7 +124,7 @@ This is the fastest way to confirm the SuperDec side is working before adding Ma
 
 Use this only when the observed cloud is effectively one object or a tightly cropped object cluster.
 
-### 4. Scene-Level Mask3D -> SuperDec Run
+### 5. Scene-Level Mask3D -> SuperDec Run
 
 If you have a Mask3D-compatible environment and checkpoint:
 
@@ -132,7 +147,7 @@ What this does:
 5. runs SuperDec once per instance
 6. visualizes the scene plus all decomposed instances
 
-### 5. Live RealSense Scene Run
+### 6. Live RealSense Scene Run
 
 If you want to use the D435 directly for a multi-object scene:
 

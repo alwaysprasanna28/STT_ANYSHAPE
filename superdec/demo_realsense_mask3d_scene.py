@@ -58,6 +58,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--point-size", type=float, default=0.004)
     parser.add_argument("--camera-to-world", type=str, help="Optional path to a 4x4 camera-to-world transform (.npy or text).")
     parser.add_argument("--z-up", action="store_true")
+    parser.add_argument("--lm-optimization", action="store_true")
     parser.add_argument("--save-latest-scene", type=str, help="Optional .npz path to overwrite with the latest filtered RGB-D scene cloud.")
 
     parser.add_argument("--mask3d-root", default="../Mask3D", help="Path to the vendored Mask3D repo.")
