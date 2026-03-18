@@ -43,6 +43,7 @@ The root `scripts/` folder is the preferred entrypoint for day-to-day use:
 
 - [demo_viser.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_viser.sh): single-object SuperDec visualization
 - [demo_realsense.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_realsense.sh): live RealSense single-object pipeline
+- [demo_realsense_mask3d_scene.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_realsense_mask3d_scene.sh): live RealSense scene pipeline with Mask3D instance extraction
 - [demo_mask3d_scene.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_mask3d_scene.sh): scene-level Mask3D -> SuperDec pipeline
 - [demo_planning.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_planning.sh): planning demo
 - [download_checkpoints.sh](/home/prasanna/code_test/STT_anyshape/scripts/download_checkpoints.sh): SuperDec checkpoints
@@ -130,6 +131,27 @@ What this does:
 4. extracts one cloud per instance
 5. runs SuperDec once per instance
 6. visualizes the scene plus all decomposed instances
+
+### 5. Live RealSense Scene Run
+
+If you want to use the D435 directly for a multi-object scene:
+
+```bash
+./scripts/demo_realsense_mask3d_scene.sh \
+  --mask3d-checkpoint /path/to/mask3d.ckpt \
+  --mask3d-python /path/to/mask3d_env/bin/python \
+  --checkpoints-folder checkpoints/normalized \
+  --z-up \
+  --crop-bounds -0.50 0.50 -0.50 0.50 0.00 1.20
+```
+
+This runs:
+
+1. RealSense RGB-D capture
+2. scene point cloud filtering
+3. Mask3D instance segmentation
+4. SuperDec fitting for each surviving instance
+5. live Viser visualization of the scene and fitted superquadrics
 
 ## Existing Mask3D Exports
 
