@@ -1,0 +1,212 @@
+# STT AnyShape
+
+Top-level project for superquadric scene decomposition with two operating modes:
+
+- `SuperDec` for single-object or pre-segmented object decomposition into superquadrics
+- `Mask3D -> SuperDec` for multi-object scene decomposition, where Mask3D provides instance masks and SuperDec decomposes each instance independently
+
+This repository vendors both components and adds a unified root-level `scripts/` entrypoint layer so common workflows can be started from one place.
+
+## Overview
+
+The practical pipeline in this repo is:
+
+1. Acquire or load a scene point cloud
+2. If the input is already a single object, run SuperDec directly
+3. If the input is a full scene, run Mask3D to extract object instances
+4. Feed each instance point cloud into SuperDec
+5. Visualize segmented point clouds and fitted superquadrics
+
+This matters because raw-scene SuperDec alone is not an instance segmentation system. It expects one object or one pre-segmented object cloud at a time.
+
+## Repository Layout
+
+```text
+STT_anyshape/
+├── README.md                 # this file
+├── scripts/                  # root-level runnable wrappers
+├── superdec/                 # SuperDec codebase and demos
+├── Mask3D/                   # vendored Mask3D codebase
+└── .venv/                    # local Python environment used in this workspace
+```
+
+Important subpaths:
+
+- [scripts/](/home/prasanna/code_test/STT_anyshape/scripts) contains the top-level commands you should run first
+- [superdec/](/home/prasanna/code_test/STT_anyshape/superdec) contains the SuperDec package, checkpoints folder, and demos
+- [Mask3D/](/home/prasanna/code_test/STT_anyshape/Mask3D) contains the vendored Mask3D implementation
+- [superdec/demo_mask3d_scene.py](/home/prasanna/code_test/STT_anyshape/superdec/demo_mask3d_scene.py) is the integrated scene-level demo
+
+## Root Scripts
+
+The root `scripts/` folder is the preferred entrypoint for day-to-day use:
+
+- [demo_viser.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_viser.sh): single-object SuperDec visualization
+- [demo_realsense.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_realsense.sh): live RealSense single-object pipeline
+- [demo_mask3d_scene.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_mask3d_scene.sh): scene-level Mask3D -> SuperDec pipeline
+- [demo_planning.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_planning.sh): planning demo
+- [download_checkpoints.sh](/home/prasanna/code_test/STT_anyshape/scripts/download_checkpoints.sh): SuperDec checkpoints
+- [download_shapenet.sh](/home/prasanna/code_test/STT_anyshape/scripts/download_shapenet.sh): ShapeNet download helper
+- [run_on_scene.sh](/home/prasanna/code_test/STT_anyshape/scripts/run_on_scene.sh): existing SuperDec scene workflow for pre-segmented objects
+- [run_on_shapenet.sh](/home/prasanna/code_test/STT_anyshape/scripts/run_on_shapenet.sh): ShapeNet evaluation workflow
+- [mask3d_instance_segmentation.sh](/home/prasanna/code_test/STT_anyshape/scripts/mask3d_instance_segmentation.sh): raw Mask3D entrypoint
+
+## Environments
+
+### SuperDec Environment
+
+For SuperDec-only workflows, the usual requirements are:
+
+- Python with `torch`, `open3d`, `viser`, `omegaconf`
+- optional `pyrealsense2` for RealSense
+
+The vendored SuperDec dependency list is in [superdec/requirements.txt](/home/prasanna/code_test/STT_anyshape/superdec/requirements.txt).
+
+### Mask3D Environment
+
+Mask3D is much heavier and typically needs its own dedicated environment. In practice, treat it as separate from your everyday SuperDec runtime.
+
+Mask3D’s vendored setup reference is in [Mask3D/environment.yml](/home/prasanna/code_test/STT_anyshape/Mask3D/environment.yml). It expects an older stack centered around:
+
+- Python `3.10`
+- CUDA-compatible PyTorch
+- `MinkowskiEngine`
+- `torch-scatter`
+- `detectron2`
+- Mask3D custom pointops extensions
+
+Use a separate Mask3D environment and pass its interpreter into the integrated scene demo with `--mask3d-python`.
+
+## Quick Start
+
+### 1. Download SuperDec Checkpoints
+
+From the repo root:
+
+```bash
+./scripts/download_checkpoints.sh
+```
+
+This populates [superdec/checkpoints/](/home/prasanna/code_test/STT_anyshape/superdec/checkpoints).
+
+### 2. Sanity Check SuperDec on a Single Object
+
+```bash
+./scripts/demo_viser.sh
+```
+
+This is the fastest way to confirm the SuperDec side is working before adding Mask3D.
+
+### 3. Live RealSense Single-Object Run
+
+```bash
+./scripts/demo_realsense.sh \
+  --checkpoints-folder checkpoints/normalized \
+  --z-up \
+  --crop-bounds -0.40 0.40 -0.40 0.40 0.00 1.20
+```
+
+Use this only when the observed cloud is effectively one object or a tightly cropped object cluster.
+
+### 4. Scene-Level Mask3D -> SuperDec Run
+
+If you have a Mask3D-compatible environment and checkpoint:
+
+```bash
+./scripts/demo_mask3d_scene.sh \
+  --scene-path /path/to/scene.npz \
+  --run-mask3d \
+  --mask3d-checkpoint /path/to/mask3d.ckpt \
+  --mask3d-python /path/to/mask3d_env/bin/python \
+  --checkpoints-folder checkpoints/normalized \
+  --export-scene-name my_scene
+```
+
+What this does:
+
+1. loads a scene point cloud
+2. runs Mask3D on the scene
+3. reads exported instance masks
+4. extracts one cloud per instance
+5. runs SuperDec once per instance
+6. visualizes the scene plus all decomposed instances
+
+## Existing Mask3D Exports
+
+If Mask3D has already been run and you have its exported `*.txt` prediction file:
+
+```bash
+./scripts/demo_mask3d_scene.sh \
+  --scene-path /path/to/scene.npz \
+  --mask3d-export-file /path/to/export.txt \
+  --checkpoints-folder checkpoints/normalized \
+  --export-scene-name my_scene
+```
+
+This skips Mask3D inference and reuses the exported masks.
+
+## Pre-Segmented Scene Workflow
+
+If you already have one point cloud or mesh per object, use the original SuperDec scene pipeline:
+
+```bash
+./scripts/run_on_scene.sh
+```
+
+That workflow is still useful when Mask3D is not needed or when segmentation has already been solved upstream.
+
+## Input Formats
+
+The integrated scene pipeline accepts scene files such as:
+
+- `.npz` with `points`
+- `.npy` with at least `Nx3`
+- `.ply`
+- `.txt` or `.xyz` with at least `Nx3`
+
+For the Mask3D -> SuperDec contract, each instance should end up as:
+
+- `float32 [N, 3]`
+- one object only
+- stable world or working-frame coordinates
+- enough points to survive filtering and be resampled to `4096`
+
+## Multi-Object Integration Files
+
+The repo-specific integration layer is here:
+
+- [demo_mask3d_scene.py](/home/prasanna/code_test/STT_anyshape/superdec/demo_mask3d_scene.py): top-level scene demo
+- [instance_pipeline.py](/home/prasanna/code_test/STT_anyshape/superdec/superdec/instance_pipeline.py): run SuperDec on one or many instances
+- [instance_sources/mask3d_adapter.py](/home/prasanna/code_test/STT_anyshape/superdec/superdec/instance_sources/mask3d_adapter.py): load Mask3D exports and construct commands
+- [instance_sources/mask3d_dataset.py](/home/prasanna/code_test/STT_anyshape/superdec/superdec/instance_sources/mask3d_dataset.py): arbitrary-scene dataset bridge used by the adapter
+- [instances_to_npz.py](/home/prasanna/code_test/STT_anyshape/superdec/superdec/utils/instances_to_npz.py): export Mask3D instances into SuperDec `pc_gt/*.npz`
+
+## Current Limitations
+
+- The RealSense path in [superdec/demo_realsense.py](/home/prasanna/code_test/STT_anyshape/superdec/demo_realsense.py) is still single-object oriented.
+- Mask3D is vendored into this repo, but it does not automatically become runnable in the local `.venv`; use a dedicated compatible environment.
+- Scene-level quality still depends heavily on Mask3D mask quality and on consistent frame handling.
+- SuperDec remains object-centric; it does not replace instance segmentation.
+
+## Typical Workflow Recommendation
+
+For development, use this order:
+
+1. verify SuperDec with [scripts/demo_viser.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_viser.sh)
+2. verify single-object RealSense with [scripts/demo_realsense.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_realsense.sh)
+3. verify Mask3D standalone in its own environment with [scripts/mask3d_instance_segmentation.sh](/home/prasanna/code_test/STT_anyshape/scripts/mask3d_instance_segmentation.sh)
+4. run [scripts/demo_mask3d_scene.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_mask3d_scene.sh) for the full scene pipeline
+
+## Related Docs
+
+- [superdec/README.md](/home/prasanna/code_test/STT_anyshape/superdec/README.md): original SuperDec usage and training notes
+- [Mask3D/README.md](/home/prasanna/code_test/STT_anyshape/Mask3D/README.md): original Mask3D setup and benchmark usage
+
+## Status
+
+This repo is now organized as a top-level project rather than a loose collection of subrepos:
+
+- root `scripts/` contains the runnable commands
+- `Mask3D/` is vendored into the repo
+- `superdec/` contains the decomposition system
+- the scene-level integration path exists and is ready to be used once a compatible Mask3D environment is available
