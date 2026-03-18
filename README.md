@@ -48,7 +48,7 @@ The root `scripts/` folder is the preferred entrypoint for day-to-day use:
 - [demo_planning.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_planning.sh): planning demo
 - [download_checkpoints.sh](/home/prasanna/code_test/STT_anyshape/scripts/download_checkpoints.sh): SuperDec checkpoints
 - [download_shapenet.sh](/home/prasanna/code_test/STT_anyshape/scripts/download_shapenet.sh): ShapeNet download helper
-- [install_mask3d_env.sh](/home/prasanna/code_test/STT_anyshape/scripts/install_mask3d_env.sh): full Mask3D environment installation helper
+- [install_mask3d_env.sh](/home/prasanna/code_test/STT_anyshape/scripts/install_mask3d_env.sh): uv-based Mask3D environment installation helper
 - [run_on_scene.sh](/home/prasanna/code_test/STT_anyshape/scripts/run_on_scene.sh): existing SuperDec scene workflow for pre-segmented objects
 - [run_on_shapenet.sh](/home/prasanna/code_test/STT_anyshape/scripts/run_on_shapenet.sh): ShapeNet evaluation workflow
 - [mask3d_instance_segmentation.sh](/home/prasanna/code_test/STT_anyshape/scripts/mask3d_instance_segmentation.sh): raw Mask3D entrypoint
@@ -97,7 +97,7 @@ To automate the vendored setup sequence, run:
 
 That script follows the vendored Mask3D setup and installs:
 
-- conda env from [Mask3D/environment.yml](/home/prasanna/code_test/STT_anyshape/Mask3D/environment.yml)
+- uv virtual environment at `.venv-mask3d` by default
 - `torch==1.12.1+cu113`
 - `torchvision==0.13.1+cu113`
 - `torch-scatter`
@@ -106,18 +106,21 @@ That script follows the vendored Mask3D setup and installs:
 - ScanNet `Segmentator`
 - local `pointnet2`
 - `pytorch-lightning==1.7.2`
+- the pure Python packages listed in [Mask3D/requirements-uv.txt](/home/prasanna/code_test/STT_anyshape/Mask3D/requirements-uv.txt)
 
-If you prefer the manual path, the upstream sequence from [Mask3D/README.md](/home/prasanna/code_test/STT_anyshape/Mask3D/README.md#L60) is:
+If you prefer the manual path, this repo's uv-based equivalent of the upstream [Mask3D/README.md](/home/prasanna/code_test/STT_anyshape/Mask3D/README.md#L60) flow is:
 
 ```bash
 export TORCH_CUDA_ARCH_LIST="6.0 6.1 6.2 7.0 7.2 7.5 8.0 8.6"
 
-conda env create -f Mask3D/environment.yml
-conda activate mask3d_cuda113
+uv venv --python 3.10.9 .venv-mask3d
+source .venv-mask3d/bin/activate
 
-pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
-pip install torch-scatter -f https://data.pyg.org/whl/torch-1.12.1+cu113.html
-pip install 'git+https://github.com/facebookresearch/detectron2.git@710e7795d0eeadf9def0e7ef957eea13532e34cf' --no-deps
+uv pip install pip setuptools wheel ninja cython
+uv pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
+uv pip install torch-scatter -f https://data.pyg.org/whl/torch-1.12.1+cu113.html
+uv pip install -r Mask3D/requirements-uv.txt
+uv pip install 'git+https://github.com/facebookresearch/detectron2.git@710e7795d0eeadf9def0e7ef957eea13532e34cf' --no-deps
 
 git clone --recursive https://github.com/NVIDIA/MinkowskiEngine Mask3D/third_party/MinkowskiEngine
 cd Mask3D/third_party/MinkowskiEngine
