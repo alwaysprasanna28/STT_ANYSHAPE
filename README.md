@@ -100,7 +100,7 @@ That script follows the vendored Mask3D setup and installs:
 
 - `torch==1.12.1+cu113`
 - `torchvision==0.13.1+cu113`
-- `torch-scatter` via `pip --no-build-isolation` so it can see the installed `torch`
+- `torch-scatter==2.1.0+pt112cu113` via `pip --no-build-isolation`
 - pinned `detectron2`
 - `MinkowskiEngine`
 - ScanNet `Segmentator`
@@ -109,6 +109,12 @@ That script follows the vendored Mask3D setup and installs:
 - the pure Python packages listed in [Mask3D/requirements-uv.txt](/home/prasanna/code_test/STT_anyshape/Mask3D/requirements-uv.txt)
 
 It uses the currently active virtual environment from `VIRTUAL_ENV`. If you prefer not to activate first, set `MASK3D_VENV_DIR=/path/to/venv` before running the script.
+
+For the source-built extensions (`MinkowskiEngine` and `pointnet2`), your CUDA toolkit must match the CUDA version used by PyTorch. With the default stack here, that means CUDA `11.3`. If your machine defaults to a newer toolkit such as CUDA `12.4`, point the installer at a CUDA `11.3` toolkit first:
+
+```bash
+MASK3D_CUDA_HOME=/usr/local/cuda-11.3 ./scripts/install_mask3d_env.sh
+```
 
 If you prefer the manual path, this repo's uv-based equivalent of the upstream [Mask3D/README.md](/home/prasanna/code_test/STT_anyshape/Mask3D/README.md#L60) flow is:
 
@@ -120,7 +126,7 @@ source .venv-mask3d/bin/activate
 
 uv pip install pip 'setuptools<81' wheel ninja cython packaging
 uv pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
-python -m pip install --no-build-isolation torch-scatter -f https://data.pyg.org/whl/torch-1.12.1+cu113.html
+python -m pip install --no-build-isolation --no-cache-dir torch-scatter==2.1.0+pt112cu113 -f https://data.pyg.org/whl/torch-1.12.0+cu113.html
 uv pip install -r Mask3D/requirements-uv.txt
 uv pip install 'git+https://github.com/facebookresearch/detectron2.git@710e7795d0eeadf9def0e7ef957eea13532e34cf' --no-deps
 
