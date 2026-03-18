@@ -48,7 +48,7 @@ The root `scripts/` folder is the preferred entrypoint for day-to-day use:
 - [demo_planning.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_planning.sh): planning demo
 - [download_checkpoints.sh](/home/prasanna/code_test/STT_anyshape/scripts/download_checkpoints.sh): SuperDec checkpoints
 - [download_shapenet.sh](/home/prasanna/code_test/STT_anyshape/scripts/download_shapenet.sh): ShapeNet download helper
-- [install_mask3d_env.sh](/home/prasanna/code_test/STT_anyshape/scripts/install_mask3d_env.sh): uv-based Mask3D environment installation helper
+- [install_mask3d_env.sh](/home/prasanna/code_test/STT_anyshape/scripts/install_mask3d_env.sh): install Mask3D into an existing uv-based environment
 - [run_on_scene.sh](/home/prasanna/code_test/STT_anyshape/scripts/run_on_scene.sh): existing SuperDec scene workflow for pre-segmented objects
 - [run_on_shapenet.sh](/home/prasanna/code_test/STT_anyshape/scripts/run_on_shapenet.sh): ShapeNet evaluation workflow
 - [mask3d_instance_segmentation.sh](/home/prasanna/code_test/STT_anyshape/scripts/mask3d_instance_segmentation.sh): raw Mask3D entrypoint
@@ -89,15 +89,15 @@ Mask3D’s vendored setup reference is in [Mask3D/environment.yml](/home/prasann
 
 Use a separate Mask3D environment and pass its interpreter into the integrated scene demo with `--mask3d-python`.
 
-To automate the vendored setup sequence, run:
+To install the vendored Mask3D stack into an existing uv environment, first activate that environment and then run:
 
 ```bash
+source /path/to/your/venv/bin/activate
 ./scripts/install_mask3d_env.sh
 ```
 
 That script follows the vendored Mask3D setup and installs:
 
-- uv virtual environment at `.venv-mask3d` by default
 - `torch==1.12.1+cu113`
 - `torchvision==0.13.1+cu113`
 - `torch-scatter`
@@ -107,6 +107,8 @@ That script follows the vendored Mask3D setup and installs:
 - local `pointnet2`
 - `pytorch-lightning==1.7.2`
 - the pure Python packages listed in [Mask3D/requirements-uv.txt](/home/prasanna/code_test/STT_anyshape/Mask3D/requirements-uv.txt)
+
+It uses the currently active virtual environment from `VIRTUAL_ENV`. If you prefer not to activate first, set `MASK3D_VENV_DIR=/path/to/venv` before running the script.
 
 If you prefer the manual path, this repo's uv-based equivalent of the upstream [Mask3D/README.md](/home/prasanna/code_test/STT_anyshape/Mask3D/README.md#L60) flow is:
 

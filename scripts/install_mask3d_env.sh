@@ -3,8 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 MASK3D_DIR="$ROOT_DIR/Mask3D"
-VENV_DIR="${MASK3D_VENV_DIR:-$ROOT_DIR/.venv-mask3d}"
-PYTHON_VERSION="${MASK3D_PYTHON_VERSION:-3.10.9}"
+VENV_DIR="${MASK3D_VENV_DIR:-${VIRTUAL_ENV:-}}"
 CUDA_WHL_TAG="${MASK3D_CUDA_WHL_TAG:-cu113}"
 TORCH_VERSION="${MASK3D_TORCH_VERSION:-1.12.1+${CUDA_WHL_TAG}}"
 TORCHVISION_VERSION="${MASK3D_TORCHVISION_VERSION:-0.13.1+${CUDA_WHL_TAG}}"
@@ -32,14 +31,24 @@ if [ ! -f "$REQUIREMENTS_FILE" ]; then
   exit 1
 fi
 
+if [ -z "$VENV_DIR" ]; then
+  echo "No existing virtual environment was provided." >&2
+  echo "Activate your uv venv first, or set MASK3D_VENV_DIR=/path/to/venv." >&2
+  exit 1
+fi
+
+if [ ! -x "$VENV_DIR/bin/python" ]; then
+  echo "Existing virtual environment not found at $VENV_DIR" >&2
+  echo "Expected interpreter: $VENV_DIR/bin/python" >&2
+  exit 1
+fi
+
 echo "Using Mask3D directory: $MASK3D_DIR"
-echo "Creating or reusing uv venv: $VENV_DIR"
-echo "Python version: $PYTHON_VERSION"
+echo "Using existing uv venv: $VENV_DIR"
 echo "TORCH_CUDA_ARCH_LIST=$TORCH_CUDA_ARCH_LIST"
 
 mkdir -p "$MASK3D_DIR/third_party"
 
-uv venv --python "$PYTHON_VERSION" "$VENV_DIR"
 VENV_PYTHON="$VENV_DIR/bin/python"
 
 uv pip install --python "$VENV_PYTHON" pip setuptools wheel ninja cython
@@ -69,9 +78,6 @@ git -C "$SCANNET_REPO_DIR/Segmentator" checkout 3e5726500896748521a6ceb81271b0f5
 
 echo
 echo "Mask3D uv environment is ready."
-echo "Activate it with:"
-echo "  source $VENV_DIR/bin/activate"
-echo
 echo "Use it with:"
 echo "  ./scripts/demo_realsense_mask3d_scene.sh \\"
 echo "    --mask3d-checkpoint /absolute/path/to/scannet_val.ckpt \\"
