@@ -48,6 +48,7 @@ The root `scripts/` folder is the preferred entrypoint for day-to-day use:
 - [demo_planning.sh](/home/prasanna/code_test/STT_anyshape/scripts/demo_planning.sh): planning demo
 - [download_checkpoints.sh](/home/prasanna/code_test/STT_anyshape/scripts/download_checkpoints.sh): SuperDec checkpoints
 - [download_shapenet.sh](/home/prasanna/code_test/STT_anyshape/scripts/download_shapenet.sh): ShapeNet download helper
+- [install_mask3d_env.sh](/home/prasanna/code_test/STT_anyshape/scripts/install_mask3d_env.sh): full Mask3D environment installation helper
 - [run_on_scene.sh](/home/prasanna/code_test/STT_anyshape/scripts/run_on_scene.sh): existing SuperDec scene workflow for pre-segmented objects
 - [run_on_shapenet.sh](/home/prasanna/code_test/STT_anyshape/scripts/run_on_shapenet.sh): ShapeNet evaluation workflow
 - [mask3d_instance_segmentation.sh](/home/prasanna/code_test/STT_anyshape/scripts/mask3d_instance_segmentation.sh): raw Mask3D entrypoint
@@ -63,6 +64,16 @@ For SuperDec-only workflows, the usual requirements are:
 
 The vendored SuperDec dependency list is in [superdec/requirements.txt](/home/prasanna/code_test/STT_anyshape/superdec/requirements.txt).
 
+Typical install flow:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r superdec/requirements.txt
+```
+
+If you want the RealSense demos, also install the RealSense Python bindings in the same environment.
+
 ### Mask3D Environment
 
 Mask3D is much heavier and typically needs its own dedicated environment. In practice, treat it as separate from your everyday SuperDec runtime.
@@ -77,6 +88,55 @@ Mask3D’s vendored setup reference is in [Mask3D/environment.yml](/home/prasann
 - Mask3D custom pointops extensions
 
 Use a separate Mask3D environment and pass its interpreter into the integrated scene demo with `--mask3d-python`.
+
+To automate the vendored setup sequence, run:
+
+```bash
+./scripts/install_mask3d_env.sh
+```
+
+That script follows the vendored Mask3D setup and installs:
+
+- conda env from [Mask3D/environment.yml](/home/prasanna/code_test/STT_anyshape/Mask3D/environment.yml)
+- `torch==1.12.1+cu113`
+- `torchvision==0.13.1+cu113`
+- `torch-scatter`
+- pinned `detectron2`
+- `MinkowskiEngine`
+- ScanNet `Segmentator`
+- local `pointnet2`
+- `pytorch-lightning==1.7.2`
+
+If you prefer the manual path, the upstream sequence from [Mask3D/README.md](/home/prasanna/code_test/STT_anyshape/Mask3D/README.md#L60) is:
+
+```bash
+export TORCH_CUDA_ARCH_LIST="6.0 6.1 6.2 7.0 7.2 7.5 8.0 8.6"
+
+conda env create -f Mask3D/environment.yml
+conda activate mask3d_cuda113
+
+pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
+pip install torch-scatter -f https://data.pyg.org/whl/torch-1.12.1+cu113.html
+pip install 'git+https://github.com/facebookresearch/detectron2.git@710e7795d0eeadf9def0e7ef957eea13532e34cf' --no-deps
+
+git clone --recursive https://github.com/NVIDIA/MinkowskiEngine Mask3D/third_party/MinkowskiEngine
+cd Mask3D/third_party/MinkowskiEngine
+git checkout 02fc608bea4c0549b0a7b00ca1bf15dee4a0b228
+python setup.py install --force_cuda --blas=openblas
+cd /home/prasanna/code_test/STT_anyshape
+
+git clone https://github.com/ScanNet/ScanNet.git Mask3D/third_party/ScanNet
+cd Mask3D/third_party/ScanNet/Segmentator
+git checkout 3e5726500896748521a6ceb81271b0f5b2c0e7d2
+make
+cd /home/prasanna/code_test/STT_anyshape
+
+cd Mask3D/third_party/pointnet2
+python setup.py install
+cd /home/prasanna/code_test/STT_anyshape
+
+pip install pytorch-lightning==1.7.2
+```
 
 ## Quick Start
 
