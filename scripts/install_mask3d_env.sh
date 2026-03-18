@@ -57,14 +57,10 @@ mkdir -p "$MASK3D_DIR/third_party"
 
 VENV_PYTHON="$VENV_DIR/bin/python"
 
-uv pip install --python "$VENV_PYTHON" pip "setuptools<81" wheel ninja cython packaging
+uv pip install --python "$VENV_PYTHON" pip "setuptools<81" wheel ninja "cython<3" packaging
 uv pip install --python "$VENV_PYTHON" \
   "torch==${TORCH_VERSION}" "torchvision==${TORCHVISION_VERSION}" \
   --extra-index-url "https://download.pytorch.org/whl/${CUDA_WHL_TAG}"
-"$VENV_PYTHON" -m pip install --no-build-isolation --no-cache-dir "$TORCH_SCATTER_SPEC" -f "$TORCH_SCATTER_WHL"
-uv pip install --python "$VENV_PYTHON" -r "$REQUIREMENTS_FILE"
-uv pip install --python "$VENV_PYTHON" \
-  "git+https://github.com/facebookresearch/detectron2.git@${DETECTRON2_REF}" --no-deps
 
 TORCH_CUDA_VERSION="$("$VENV_PYTHON" -c 'import torch; print(torch.version.cuda or "")')"
 NVCC_BIN=""
@@ -84,6 +80,11 @@ if [ -n "$NVCC_BIN" ]; then
     exit 1
   fi
 fi
+
+"$VENV_PYTHON" -m pip install --no-build-isolation --no-cache-dir "$TORCH_SCATTER_SPEC" -f "$TORCH_SCATTER_WHL"
+uv pip install --python "$VENV_PYTHON" -r "$REQUIREMENTS_FILE"
+uv pip install --python "$VENV_PYTHON" \
+  "git+https://github.com/facebookresearch/detectron2.git@${DETECTRON2_REF}" --no-deps
 
 BUILD_ENV=(env "TORCH_CUDA_ARCH_LIST=$TORCH_CUDA_ARCH_LIST")
 if [ -n "$CUDA_HOME_OVERRIDE" ]; then

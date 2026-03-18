@@ -124,8 +124,10 @@ export TORCH_CUDA_ARCH_LIST="6.0 6.1 6.2 7.0 7.2 7.5 8.0 8.6"
 uv venv --python 3.10.9 .venv-mask3d
 source .venv-mask3d/bin/activate
 
-uv pip install pip 'setuptools<81' wheel ninja cython packaging
+uv pip install pip 'setuptools<81' wheel ninja 'cython<3' packaging
 uv pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
+MASK3D_CUDA_HOME=/usr/local/cuda-11.3
+export CUDA_HOME="$MASK3D_CUDA_HOME"
 python -m pip install --no-build-isolation --no-cache-dir torch-scatter==2.1.0+pt112cu113 -f https://data.pyg.org/whl/torch-1.12.0+cu113.html
 uv pip install -r Mask3D/requirements-uv.txt
 uv pip install 'git+https://github.com/facebookresearch/detectron2.git@710e7795d0eeadf9def0e7ef957eea13532e34cf' --no-deps
