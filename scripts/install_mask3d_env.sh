@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 MASK3D_DIR="$ROOT_DIR/Mask3D"
 CONDA_ENV_NAME="${MASK3D_CONDA_ENV_NAME:-mask3d_env}"
+PYTHON_VERSION="${MASK3D_PYTHON_VERSION:-3.10.9}"
 CUDA_WHL_TAG="${MASK3D_CUDA_WHL_TAG:-cu113}"
 TORCH_VERSION="${MASK3D_TORCH_VERSION:-1.12.1+${CUDA_WHL_TAG}}"
 TORCHVISION_VERSION="${MASK3D_TORCHVISION_VERSION:-0.13.1+${CUDA_WHL_TAG}}"
@@ -38,12 +39,25 @@ fi
 # shellcheck disable=SC1091
 source "$(conda info --base)/etc/profile.d/conda.sh"
 
+ensure_env_exists() {
+  if ! conda run -n "$CONDA_ENV_NAME" python --version >/dev/null 2>&1; then
+    conda create -y -n "$CONDA_ENV_NAME" "python=${PYTHON_VERSION}" pip
+  fi
+}
+
 if [ -n "${CONDA_PREFIX:-}" ]; then
   ACTIVE_ENV_NAME="${CONDA_DEFAULT_ENV:-$(basename "$CONDA_PREFIX")}"
-else
-  if ! conda run -n "$CONDA_ENV_NAME" python --version >/dev/null 2>&1; then
-    conda create -y -n "$CONDA_ENV_NAME" python=3.10.9 pip
+  ACTIVE_PYTHON_MM="$("$CONDA_PREFIX/bin/python" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+  REQUIRED_PYTHON_MM="${PYTHON_VERSION%.*}"
+  if [ "$ACTIVE_PYTHON_MM" != "$REQUIRED_PYTHON_MM" ]; then
+    echo "Active conda env '$ACTIVE_ENV_NAME' uses Python $ACTIVE_PYTHON_MM, but Mask3D requires Python $REQUIRED_PYTHON_MM." >&2
+    echo "Creating or switching to conda env '$CONDA_ENV_NAME' with Python $PYTHON_VERSION." >&2
+    ensure_env_exists
+    conda activate "$CONDA_ENV_NAME"
+    ACTIVE_ENV_NAME="${CONDA_DEFAULT_ENV:-$CONDA_ENV_NAME}"
   fi
+else
+  ensure_env_exists
   conda activate "$CONDA_ENV_NAME"
   ACTIVE_ENV_NAME="${CONDA_DEFAULT_ENV:-$CONDA_ENV_NAME}"
 fi
