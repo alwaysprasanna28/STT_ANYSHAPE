@@ -95,8 +95,7 @@ python -m pip install --no-build-isolation --no-cache-dir "$TORCH_SCATTER_SPEC" 
 
 conda install -y -c "nvidia/label/${CONDA_CUDA_LABEL}" \
   cuda-nvcc=11.3 \
-  cuda-cudart-dev=11.3 \
-  cuda-thrust=11.3
+  cuda-libraries-dev=11.3
 
 if [ -z "$CUDA_HOME_OVERRIDE" ]; then
   CUDA_HOME_OVERRIDE="$CONDA_PREFIX"
