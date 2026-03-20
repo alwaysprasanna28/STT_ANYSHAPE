@@ -93,7 +93,10 @@ python -m pip install \
   --extra-index-url "https://download.pytorch.org/whl/${CUDA_WHL_TAG}"
 python -m pip install --no-build-isolation --no-cache-dir "$TORCH_SCATTER_SPEC" -f "$TORCH_SCATTER_WHL"
 
-conda install -y -c "nvidia/label/${CONDA_CUDA_LABEL}" cuda-nvcc=11.3
+conda install -y -c "nvidia/label/${CONDA_CUDA_LABEL}" \
+  cuda-nvcc=11.3 \
+  cuda-cudart-dev=11.3 \
+  cuda-thrust=11.3
 
 if [ -z "$CUDA_HOME_OVERRIDE" ]; then
   CUDA_HOME_OVERRIDE="$CONDA_PREFIX"
