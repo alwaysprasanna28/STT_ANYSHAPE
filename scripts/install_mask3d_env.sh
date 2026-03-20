@@ -5,11 +5,12 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 MASK3D_DIR="$ROOT_DIR/Mask3D"
 CONDA_ENV_NAME="${MASK3D_CONDA_ENV_NAME:-mask3d_env}"
 PYTHON_VERSION="${MASK3D_PYTHON_VERSION:-3.10.9}"
+ENVIRONMENT_FILE="$MASK3D_DIR/environment.yml"
 CUDA_WHL_TAG="${MASK3D_CUDA_WHL_TAG:-cu113}"
 TORCH_VERSION="${MASK3D_TORCH_VERSION:-1.12.1+${CUDA_WHL_TAG}}"
 TORCHVISION_VERSION="${MASK3D_TORCHVISION_VERSION:-0.13.1+${CUDA_WHL_TAG}}"
-PYG_TORCH_WHL_VERSION="${MASK3D_PYG_TORCH_WHL_VERSION:-1.12.0}"
-TORCH_SCATTER_SPEC="${MASK3D_TORCH_SCATTER_SPEC:-torch-scatter==2.1.0+pt112cu113}"
+PYG_TORCH_WHL_VERSION="${MASK3D_PYG_TORCH_WHL_VERSION:-1.12.1}"
+TORCH_SCATTER_SPEC="${MASK3D_TORCH_SCATTER_SPEC:-torch-scatter==2.0.9}"
 TORCH_SCATTER_WHL="${MASK3D_TORCH_SCATTER_WHL:-https://data.pyg.org/whl/torch-${PYG_TORCH_WHL_VERSION}+${CUDA_WHL_TAG}.html}"
 DETECTRON2_REF="${MASK3D_DETECTRON2_REF:-710e7795d0eeadf9def0e7ef957eea13532e34cf}"
 MINKOWSKI_REF="${MASK3D_MINKOWSKI_REF:-02fc608bea4c0549b0a7b00ca1bf15dee4a0b228}"
@@ -17,9 +18,10 @@ TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-6.0 6.1 6.2 7.0 7.2 7.5 8.0 8.6}"
 CONDA_CUDA_LABEL="${MASK3D_CONDA_CUDA_LABEL:-cuda-11.3.0}"
 CUDA_HOME_OVERRIDE="${MASK3D_CUDA_HOME:-}"
 SCANNET_REPO_DIR="${MASK3D_SCANNET_REPO_DIR:-$MASK3D_DIR/third_party/ScanNet}"
+COCOAPI_DIR="${MASK3D_COCOAPI_DIR:-$MASK3D_DIR/third_party/cocoapi}"
 MINKOWSKI_DIR="$MASK3D_DIR/third_party/MinkowskiEngine"
 POINTNET2_DIR="$MASK3D_DIR/third_party/pointnet2"
-REQUIREMENTS_FILE="$MASK3D_DIR/requirements-conda.txt"
+REQUIREMENTS_FILE="$MASK3D_DIR/requirements.txt"
 
 if ! command -v conda >/dev/null 2>&1; then
   echo "conda is required to set up the Mask3D environment." >&2
@@ -31,8 +33,13 @@ if [ ! -d "$MASK3D_DIR" ]; then
   exit 1
 fi
 
+if [ ! -f "$ENVIRONMENT_FILE" ]; then
+  echo "Mask3D environment file not found at $ENVIRONMENT_FILE" >&2
+  exit 1
+fi
+
 if [ ! -f "$REQUIREMENTS_FILE" ]; then
-  echo "Mask3D conda requirements file not found at $REQUIREMENTS_FILE" >&2
+  echo "Mask3D requirements file not found at $REQUIREMENTS_FILE" >&2
   exit 1
 fi
 
@@ -41,7 +48,7 @@ source "$(conda info --base)/etc/profile.d/conda.sh"
 
 ensure_env_exists() {
   if ! conda run -n "$CONDA_ENV_NAME" python --version >/dev/null 2>&1; then
-    conda create -y -n "$CONDA_ENV_NAME" "python=${PYTHON_VERSION}" pip
+    conda env create -n "$CONDA_ENV_NAME" -f "$ENVIRONMENT_FILE"
   fi
 }
 
@@ -75,11 +82,16 @@ echo "TORCH_CUDA_ARCH_LIST=$TORCH_CUDA_ARCH_LIST"
 mkdir -p "$MASK3D_DIR/third_party"
 
 VENV_PYTHON="$CONDA_PREFIX/bin/python"
+export PYTHONNOUSERSITE=1
 
-python -m pip install "pip==23.1" "setuptools<81" wheel ninja "cython<3" packaging numpy==1.24.2 more-itertools
+python -m pip install "pip==23.1"
+python -m pip install "cython<3" "setuptools<81" wheel
+python -m pip install numpy==1.24.2
+python -m pip install -r "$REQUIREMENTS_FILE"
 python -m pip install \
   "torch==${TORCH_VERSION}" "torchvision==${TORCHVISION_VERSION}" \
   --extra-index-url "https://download.pytorch.org/whl/${CUDA_WHL_TAG}"
+python -m pip install --no-build-isolation --no-cache-dir "$TORCH_SCATTER_SPEC" -f "$TORCH_SCATTER_WHL"
 
 conda install -y -c "nvidia/label/${CONDA_CUDA_LABEL}" cuda-nvcc=11.3
 
@@ -116,9 +128,18 @@ if [ -x /usr/bin/gcc-9 ] && [ -x /usr/bin/g++-9 ]; then
 else
   echo "gcc-9/g++-9 not found on the host. If native extension builds fail, install them and rerun." >&2
 fi
+if ! dpkg -s build-essential >/dev/null 2>&1; then
+  echo "build-essential is not installed on the host. Install it if native extension builds fail." >&2
+fi
+if ! dpkg -s libopenblas-dev >/dev/null 2>&1; then
+  echo "libopenblas-dev is not installed on the host. MinkowskiEngine may fail without it." >&2
+fi
 
-python -m pip install --no-build-isolation --no-cache-dir "$TORCH_SCATTER_SPEC" -f "$TORCH_SCATTER_WHL"
-python -m pip install -r "$REQUIREMENTS_FILE"
+if [ ! -d "$COCOAPI_DIR/.git" ]; then
+  git clone https://github.com/cocodataset/cocoapi.git "$COCOAPI_DIR"
+fi
+(cd "$COCOAPI_DIR/PythonAPI" && "$VENV_PYTHON" -m pip install .)
+python -m pip install more-itertools
 python -m pip install "git+https://github.com/facebookresearch/detectron2.git@${DETECTRON2_REF}" --no-deps
 
 BUILD_ENV=(env "TORCH_CUDA_ARCH_LIST=$TORCH_CUDA_ARCH_LIST" "CUDA_HOME=$CUDA_HOME" "PATH=$PATH" "LD_LIBRARY_PATH=$LD_LIBRARY_PATH")
@@ -141,6 +162,18 @@ git -C "$SCANNET_REPO_DIR/Segmentator" checkout 3e5726500896748521a6ceb81271b0f5
 (cd "$SCANNET_REPO_DIR/Segmentator" && make)
 
 (cd "$POINTNET2_DIR" && "${BUILD_ENV[@]}" "$VENV_PYTHON" setup.py install)
+python -m pip install torchmetrics==0.11.4
+python -m pip install pytorch-lightning==1.7.2 --no-deps
+python -m pip install \
+  "torch==${TORCH_VERSION}" "torchvision==${TORCHVISION_VERSION}" \
+  --extra-index-url "https://download.pytorch.org/whl/${CUDA_WHL_TAG}"
+python -m pip install torchtext==0.13.1 --extra-index-url "https://download.pytorch.org/whl/${CUDA_WHL_TAG}"
+
+if [ -f "$MASK3D_DIR/setup.py" ] || [ -f "$MASK3D_DIR/pyproject.toml" ]; then
+  (cd "$MASK3D_DIR" && python -m pip install .)
+else
+  echo "Skipping 'pip install .' because the vendored Mask3D tree has no root setup.py or pyproject.toml."
+fi
 
 echo
 echo "Mask3D conda environment is ready."

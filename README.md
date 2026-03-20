@@ -85,7 +85,8 @@ Mask3D’s vendored setup reference is in [Mask3D/environment.yml](/home/prasann
 - `MinkowskiEngine`
 - `torch-scatter`
 - `detectron2`
-- Mask3D custom pointops extensions
+- ScanNet `Segmentator`
+- `pointnet2`
 
 Use a separate Mask3D environment and pass its interpreter into the integrated scene demo with `--mask3d-python`.
 
@@ -97,16 +98,19 @@ To install the vendored Mask3D stack, use conda and run:
 
 That script follows the vendored Mask3D setup and installs:
 
+- the base conda environment from [environment.yml](/home/prasanna/code_test/STT_anyshape/Mask3D/environment.yml)
+- the pure Python packages listed in [requirements.txt](/home/prasanna/code_test/STT_anyshape/Mask3D/requirements.txt)
 - `torch==1.12.1+cu113`
 - `torchvision==0.13.1+cu113`
-- `torch-scatter==2.1.0+pt112cu113` via `pip --no-build-isolation`
+- `torch-scatter==2.0.9` via `pip --no-build-isolation`
+- `pycocotools` via a local `cocoapi` build
 - conda `cuda-nvcc=11.3`
 - pinned `detectron2`
 - `MinkowskiEngine`
 - ScanNet `Segmentator`
 - local `pointnet2`
 - `pytorch-lightning==1.7.2`
-- the pure Python packages listed in [requirements-conda.txt](/home/prasanna/code_test/STT_anyshape/Mask3D/requirements-conda.txt)
+- a final Torch/TorchVision reinstall after `pytorch-lightning`
 
 If a conda environment is already active, the script uses it. Otherwise it creates or reuses `mask3d_env`. Override that with `MASK3D_CONDA_ENV_NAME=my_env`.
 
@@ -117,17 +121,25 @@ If you prefer the manual path, this repo's conda-based equivalent of the upstrea
 ```bash
 export TORCH_CUDA_ARCH_LIST="6.0 6.1 6.2 7.0 7.2 7.5 8.0 8.6"
 
-conda create -n mask3d_env python=3.10.9 pip
+conda env create -f Mask3D/environment.yml
 conda activate mask3d_env
 
-python -m pip install "pip==23.1" "setuptools<81" wheel ninja "cython<3" packaging numpy==1.24.2 more-itertools
+python -m pip install "pip==23.1"
+python -m pip install "cython<3" "setuptools<81" wheel
+python -m pip install numpy==1.24.2
+git clone https://github.com/cocodataset/cocoapi.git Mask3D/third_party/cocoapi
+cd Mask3D/third_party/cocoapi/PythonAPI
+python -m pip install .
+cd /home/prasanna/code_test/STT_anyshape
+python -m pip install -r Mask3D/requirements.txt
 python -m pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
+python -m pip install --no-build-isolation --no-cache-dir torch-scatter==2.0.9 -f https://data.pyg.org/whl/torch-1.12.1+cu113.html
 conda install -c nvidia/label/cuda-11.3.0 cuda-nvcc=11.3
 export CUDA_HOME="$CONDA_PREFIX"
 export PATH="$CUDA_HOME/bin:$PATH"
 export LD_LIBRARY_PATH="$CUDA_HOME/lib64:$LD_LIBRARY_PATH"
-python -m pip install --no-build-isolation --no-cache-dir torch-scatter==2.1.0+pt112cu113 -f https://data.pyg.org/whl/torch-1.12.0+cu113.html
-python -m pip install -r Mask3D/requirements-conda.txt
+export PYTHONNOUSERSITE=1
+python -m pip install more-itertools
 python -m pip install 'git+https://github.com/facebookresearch/detectron2.git@710e7795d0eeadf9def0e7ef957eea13532e34cf' --no-deps
 
 git clone --recursive https://github.com/NVIDIA/MinkowskiEngine Mask3D/third_party/MinkowskiEngine
@@ -146,8 +158,13 @@ cd Mask3D/third_party/pointnet2
 python setup.py install
 cd /home/prasanna/code_test/STT_anyshape
 
-python -m pip install pytorch-lightning==1.7.2
+python -m pip install torchmetrics==0.11.4
+python -m pip install pytorch-lightning==1.7.2 --no-deps
+python -m pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
+python -m pip install torchtext==0.13.1 --extra-index-url https://download.pytorch.org/whl/cu113
 ```
+
+This vendored `Mask3D/` tree does not have a root `setup.py`, so the final `pip install .` step from some issue threads does not apply here.
 
 ## Quick Start
 

@@ -4,6 +4,7 @@
 /eval_output
 third_party/MinkowskiEngine
 third_party/ScanNet
+third_party/cocoapi
 *.out
 
 .vscode/
