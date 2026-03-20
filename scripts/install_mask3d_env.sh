@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 MASK3D_DIR="$ROOT_DIR/Mask3D"
-VENV_DIR="${MASK3D_VENV_DIR:-${VIRTUAL_ENV:-}}"
+CONDA_ENV_NAME="${MASK3D_CONDA_ENV_NAME:-mask3d_env}"
 CUDA_WHL_TAG="${MASK3D_CUDA_WHL_TAG:-cu113}"
 TORCH_VERSION="${MASK3D_TORCH_VERSION:-1.12.1+${CUDA_WHL_TAG}}"
 TORCHVISION_VERSION="${MASK3D_TORCHVISION_VERSION:-0.13.1+${CUDA_WHL_TAG}}"
@@ -13,14 +13,15 @@ TORCH_SCATTER_WHL="${MASK3D_TORCH_SCATTER_WHL:-https://data.pyg.org/whl/torch-${
 DETECTRON2_REF="${MASK3D_DETECTRON2_REF:-710e7795d0eeadf9def0e7ef957eea13532e34cf}"
 MINKOWSKI_REF="${MASK3D_MINKOWSKI_REF:-02fc608bea4c0549b0a7b00ca1bf15dee4a0b228}"
 TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-6.0 6.1 6.2 7.0 7.2 7.5 8.0 8.6}"
-CUDA_HOME_OVERRIDE="${MASK3D_CUDA_HOME:-${CUDA_HOME:-}}"
+CONDA_CUDA_LABEL="${MASK3D_CONDA_CUDA_LABEL:-cuda-11.3.0}"
+CUDA_HOME_OVERRIDE="${MASK3D_CUDA_HOME:-}"
 SCANNET_REPO_DIR="${MASK3D_SCANNET_REPO_DIR:-$MASK3D_DIR/third_party/ScanNet}"
 MINKOWSKI_DIR="$MASK3D_DIR/third_party/MinkowskiEngine"
 POINTNET2_DIR="$MASK3D_DIR/third_party/pointnet2"
-REQUIREMENTS_FILE="$MASK3D_DIR/requirements-uv.txt"
+REQUIREMENTS_FILE="$MASK3D_DIR/requirements-conda.txt"
 
-if ! command -v uv >/dev/null 2>&1; then
-  echo "uv is required to set up the Mask3D environment." >&2
+if ! command -v conda >/dev/null 2>&1; then
+  echo "conda is required to set up the Mask3D environment." >&2
   exit 1
 fi
 
@@ -30,42 +31,55 @@ if [ ! -d "$MASK3D_DIR" ]; then
 fi
 
 if [ ! -f "$REQUIREMENTS_FILE" ]; then
-  echo "Mask3D uv requirements file not found at $REQUIREMENTS_FILE" >&2
+  echo "Mask3D conda requirements file not found at $REQUIREMENTS_FILE" >&2
   exit 1
 fi
 
-if [ -z "$VENV_DIR" ]; then
-  echo "No existing virtual environment was provided." >&2
-  echo "Activate your uv venv first, or set MASK3D_VENV_DIR=/path/to/venv." >&2
-  exit 1
+# shellcheck disable=SC1091
+source "$(conda info --base)/etc/profile.d/conda.sh"
+
+if [ -n "${CONDA_PREFIX:-}" ]; then
+  ACTIVE_ENV_NAME="${CONDA_DEFAULT_ENV:-$(basename "$CONDA_PREFIX")}"
+else
+  if ! conda run -n "$CONDA_ENV_NAME" python --version >/dev/null 2>&1; then
+    conda create -y -n "$CONDA_ENV_NAME" python=3.10.9 pip
+  fi
+  conda activate "$CONDA_ENV_NAME"
+  ACTIVE_ENV_NAME="${CONDA_DEFAULT_ENV:-$CONDA_ENV_NAME}"
 fi
 
-if [ ! -x "$VENV_DIR/bin/python" ]; then
-  echo "Existing virtual environment not found at $VENV_DIR" >&2
-  echo "Expected interpreter: $VENV_DIR/bin/python" >&2
+if [ -z "${CONDA_PREFIX:-}" ] || [ ! -x "$CONDA_PREFIX/bin/python" ]; then
+  echo "Failed to activate the Mask3D conda environment." >&2
   exit 1
 fi
 
 echo "Using Mask3D directory: $MASK3D_DIR"
-echo "Using existing uv venv: $VENV_DIR"
+echo "Using conda env: $ACTIVE_ENV_NAME"
+echo "Conda prefix: $CONDA_PREFIX"
 echo "TORCH_CUDA_ARCH_LIST=$TORCH_CUDA_ARCH_LIST"
-if [ -n "$CUDA_HOME_OVERRIDE" ]; then
-  echo "CUDA_HOME=$CUDA_HOME_OVERRIDE"
-fi
 
 mkdir -p "$MASK3D_DIR/third_party"
 
-VENV_PYTHON="$VENV_DIR/bin/python"
+VENV_PYTHON="$CONDA_PREFIX/bin/python"
 
-uv pip install --python "$VENV_PYTHON" pip "setuptools<81" wheel ninja "cython<3" packaging
-uv pip install --python "$VENV_PYTHON" \
+python -m pip install "pip==23.1" "setuptools<81" wheel ninja "cython<3" packaging numpy==1.24.2 more-itertools
+python -m pip install \
   "torch==${TORCH_VERSION}" "torchvision==${TORCHVISION_VERSION}" \
   --extra-index-url "https://download.pytorch.org/whl/${CUDA_WHL_TAG}"
 
-TORCH_CUDA_VERSION="$("$VENV_PYTHON" -c 'import torch; print(torch.version.cuda or "")')"
+conda install -y -c "nvidia/label/${CONDA_CUDA_LABEL}" cuda-nvcc=11.3
+
+if [ -z "$CUDA_HOME_OVERRIDE" ]; then
+  CUDA_HOME_OVERRIDE="$CONDA_PREFIX"
+fi
+export CUDA_HOME="$CUDA_HOME_OVERRIDE"
+export PATH="$CUDA_HOME/bin:$PATH"
+export LD_LIBRARY_PATH="$CUDA_HOME/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+TORCH_CUDA_VERSION="$(python -c 'import torch; print(torch.version.cuda or "")')"
 NVCC_BIN=""
-if [ -n "$CUDA_HOME_OVERRIDE" ] && [ -x "$CUDA_HOME_OVERRIDE/bin/nvcc" ]; then
-  NVCC_BIN="$CUDA_HOME_OVERRIDE/bin/nvcc"
+if [ -x "$CUDA_HOME/bin/nvcc" ]; then
+  NVCC_BIN="$CUDA_HOME/bin/nvcc"
 elif command -v nvcc >/dev/null 2>&1; then
   NVCC_BIN="$(command -v nvcc)"
 fi
@@ -76,19 +90,26 @@ if [ -n "$NVCC_BIN" ]; then
     echo "CUDA toolkit mismatch detected." >&2
     echo "  torch was built against CUDA $TORCH_CUDA_VERSION" >&2
     echo "  nvcc reports CUDA $NVCC_VERSION from $NVCC_BIN" >&2
-    echo "Set MASK3D_CUDA_HOME to a CUDA $TORCH_CUDA_VERSION toolkit before rerunning." >&2
+    echo "Make sure CUDA_HOME points at a matching toolkit, or let the script use the conda-installed CUDA 11.3 nvcc." >&2
     exit 1
   fi
 fi
 
-"$VENV_PYTHON" -m pip install --no-build-isolation --no-cache-dir "$TORCH_SCATTER_SPEC" -f "$TORCH_SCATTER_WHL"
-uv pip install --python "$VENV_PYTHON" -r "$REQUIREMENTS_FILE"
-uv pip install --python "$VENV_PYTHON" \
-  "git+https://github.com/facebookresearch/detectron2.git@${DETECTRON2_REF}" --no-deps
+if [ -x /usr/bin/gcc-9 ] && [ -x /usr/bin/g++-9 ]; then
+  export CC=/usr/bin/gcc-9
+  export CXX=/usr/bin/g++-9
+  echo "Using GCC toolchain: $CC / $CXX"
+else
+  echo "gcc-9/g++-9 not found on the host. If native extension builds fail, install them and rerun." >&2
+fi
 
-BUILD_ENV=(env "TORCH_CUDA_ARCH_LIST=$TORCH_CUDA_ARCH_LIST")
-if [ -n "$CUDA_HOME_OVERRIDE" ]; then
-  BUILD_ENV+=("CUDA_HOME=$CUDA_HOME_OVERRIDE")
+python -m pip install --no-build-isolation --no-cache-dir "$TORCH_SCATTER_SPEC" -f "$TORCH_SCATTER_WHL"
+python -m pip install -r "$REQUIREMENTS_FILE"
+python -m pip install "git+https://github.com/facebookresearch/detectron2.git@${DETECTRON2_REF}" --no-deps
+
+BUILD_ENV=(env "TORCH_CUDA_ARCH_LIST=$TORCH_CUDA_ARCH_LIST" "CUDA_HOME=$CUDA_HOME" "PATH=$PATH" "LD_LIBRARY_PATH=$LD_LIBRARY_PATH")
+if [ -n "${CC:-}" ] && [ -n "${CXX:-}" ]; then
+  BUILD_ENV+=("CC=$CC" "CXX=$CXX")
 fi
 
 if [ ! -d "$MINKOWSKI_DIR/.git" ]; then
@@ -108,7 +129,7 @@ git -C "$SCANNET_REPO_DIR/Segmentator" checkout 3e5726500896748521a6ceb81271b0f5
 (cd "$POINTNET2_DIR" && "${BUILD_ENV[@]}" "$VENV_PYTHON" setup.py install)
 
 echo
-echo "Mask3D uv environment is ready."
+echo "Mask3D conda environment is ready."
 echo "Use it with:"
 echo "  ./scripts/demo_realsense_mask3d_scene.sh \\"
 echo "    --mask3d-checkpoint /absolute/path/to/scannet_val.ckpt \\"
