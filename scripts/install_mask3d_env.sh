@@ -124,10 +124,15 @@ fi
 if [ -x /usr/bin/gcc-9 ] && [ -x /usr/bin/g++-9 ]; then
   export CC=/usr/bin/gcc-9
   export CXX=/usr/bin/g++-9
-  echo "Using GCC toolchain: $CC / $CXX"
+elif [ -x /usr/bin/gcc-10 ] && [ -x /usr/bin/g++-10 ]; then
+  export CC=/usr/bin/gcc-10
+  export CXX=/usr/bin/g++-10
 else
-  echo "gcc-9/g++-9 not found on the host. If native extension builds fail, install them and rerun." >&2
+  echo "CUDA 11.3 requires a host compiler no newer than GCC 10." >&2
+  echo "Install gcc-9/g++-9 or gcc-10/g++-10, then rerun." >&2
+  exit 1
 fi
+echo "Using GCC toolchain: $CC / $CXX"
 if ! dpkg -s build-essential >/dev/null 2>&1; then
   echo "build-essential is not installed on the host. Install it if native extension builds fail." >&2
 fi

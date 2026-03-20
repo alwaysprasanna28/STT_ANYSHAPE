@@ -139,6 +139,8 @@ export CUDA_HOME="$CONDA_PREFIX"
 export PATH="$CUDA_HOME/bin:$PATH"
 export LD_LIBRARY_PATH="$CUDA_HOME/lib64:$LD_LIBRARY_PATH"
 export PYTHONNOUSERSITE=1
+export CC=/usr/bin/gcc-9
+export CXX=/usr/bin/g++-9
 python -m pip install more-itertools
 python -m pip install 'git+https://github.com/facebookresearch/detectron2.git@710e7795d0eeadf9def0e7ef957eea13532e34cf' --no-deps
 
