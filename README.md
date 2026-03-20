@@ -106,6 +106,8 @@ That script follows the vendored Mask3D setup and installs:
 - `pycocotools` via a local `cocoapi` build
 - conda `cuda-nvcc=11.3`
 - conda `cuda-libraries-dev=11.3`
+- conda `cuda-thrust=11.3`
+- conda `cuda-nvtx=11.3` when available on the label
 - pinned `detectron2`
 - `MinkowskiEngine`
 - ScanNet `Segmentator`
@@ -115,7 +117,7 @@ That script follows the vendored Mask3D setup and installs:
 
 If a conda environment is already active, the script uses it. Otherwise it creates or reuses `mask3d_env`. Override that with `MASK3D_CONDA_ENV_NAME=my_env`.
 
-For the source-built extensions (`detectron2`, `MinkowskiEngine`, and `pointnet2`), the CUDA toolkit must match the CUDA version used by PyTorch. With the default stack here, that means CUDA `11.3`. The conda installer handles this by installing the CUDA 11.3 compiler and dev headers (`cuda-nvcc`, `cuda-libraries-dev`) into the conda env and exporting `CUDA_HOME=$CONDA_PREFIX`.
+For the source-built extensions (`detectron2`, `MinkowskiEngine`, and `pointnet2`), the CUDA toolkit must match the CUDA version used by PyTorch. With the default stack here, that means CUDA `11.3`. The conda installer handles this by installing the CUDA 11.3 compiler and dev headers (`cuda-nvcc`, `cuda-libraries-dev`, `cuda-thrust`, and `cuda-nvtx` when available) into the conda env, exporting `CUDA_HOME=$CONDA_PREFIX`, and extending the include path for NVTX headers when they land under `site-packages/nvidia`. If you rerun the installer in a reused env, it also removes stale `nvidia-*-cu*` pip packages left behind by newer Torch installs.
 
 If you prefer the manual path, this repo's conda-based equivalent of the upstream [Mask3D/README.md](/home/prasanna/code_test/STT_anyshape/Mask3D/README.md#L60) flow is:
 
@@ -135,7 +137,7 @@ cd /home/prasanna/code_test/STT_anyshape
 python -m pip install -r Mask3D/requirements.txt
 python -m pip install torch==1.12.1+cu113 torchvision==0.13.1+cu113 --extra-index-url https://download.pytorch.org/whl/cu113
 python -m pip install --no-build-isolation --no-cache-dir torch-scatter==2.0.9 -f https://data.pyg.org/whl/torch-1.12.1+cu113.html
-conda install -c nvidia/label/cuda-11.3.0 cuda-nvcc=11.3 cuda-libraries-dev=11.3
+conda install -c nvidia/label/cuda-11.3.0 cuda-nvcc=11.3 cuda-libraries-dev=11.3 cuda-thrust=11.3
 export CUDA_HOME="$CONDA_PREFIX"
 export PATH="$CUDA_HOME/bin:$PATH"
 export LD_LIBRARY_PATH="$CUDA_HOME/lib64:$LD_LIBRARY_PATH"

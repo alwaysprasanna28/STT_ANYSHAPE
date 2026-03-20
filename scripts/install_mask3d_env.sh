@@ -93,9 +93,27 @@ python -m pip install \
   --extra-index-url "https://download.pytorch.org/whl/${CUDA_WHL_TAG}"
 python -m pip install --no-build-isolation --no-cache-dir "$TORCH_SCATTER_SPEC" -f "$TORCH_SCATTER_WHL"
 
-conda install -y -c "nvidia/label/${CONDA_CUDA_LABEL}" \
+mapfile -t STALE_NVIDIA_PIP_PACKAGES < <(
+  python -m pip list --format=freeze \
+    | cut -d= -f1 \
+    | grep -E '^nvidia-.*-cu[0-9]+$' \
+    || true
+)
+if [ "${#STALE_NVIDIA_PIP_PACKAGES[@]}" -gt 0 ]; then
+  python -m pip uninstall -y "${STALE_NVIDIA_PIP_PACKAGES[@]}"
+fi
+
+if ! conda install -y -c "nvidia/label/${CONDA_CUDA_LABEL}" \
   cuda-nvcc=11.3 \
-  cuda-libraries-dev=11.3
+  cuda-libraries-dev=11.3 \
+  cuda-thrust=11.3 \
+  cuda-nvtx=11.3; then
+  echo "Falling back to the minimal CUDA 11.3 conda package set." >&2
+  conda install -y -c "nvidia/label/${CONDA_CUDA_LABEL}" \
+    cuda-nvcc=11.3 \
+    cuda-libraries-dev=11.3 \
+    cuda-thrust=11.3
+fi
 
 if [ -z "$CUDA_HOME_OVERRIDE" ]; then
   CUDA_HOME_OVERRIDE="$CONDA_PREFIX"
@@ -103,6 +121,49 @@ fi
 export CUDA_HOME="$CUDA_HOME_OVERRIDE"
 export PATH="$CUDA_HOME/bin:$PATH"
 export LD_LIBRARY_PATH="$CUDA_HOME/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+EXTRA_INCLUDE_DIRS=()
+append_include_dir() {
+  local dir="$1"
+  if [ -d "$dir" ]; then
+    EXTRA_INCLUDE_DIRS+=("$dir")
+  fi
+}
+
+append_include_dir "$CUDA_HOME/include"
+append_include_dir "$CUDA_HOME/targets/x86_64-linux/include"
+while IFS= read -r include_dir; do
+  append_include_dir "$include_dir"
+done < <(find "$CONDA_PREFIX/lib" -path '*/site-packages/nvidia/nvtx/include' -type d 2>/dev/null)
+
+if [ "${#EXTRA_INCLUDE_DIRS[@]}" -gt 0 ]; then
+  EXTRA_INCLUDE_PATH="$(IFS=:; echo "${EXTRA_INCLUDE_DIRS[*]}")"
+  export CPATH="$EXTRA_INCLUDE_PATH${CPATH:+:$CPATH}"
+  export CPLUS_INCLUDE_PATH="$EXTRA_INCLUDE_PATH${CPLUS_INCLUDE_PATH:+:$CPLUS_INCLUDE_PATH}"
+fi
+
+have_cuda_header() {
+  local rel_path="$1"
+  local include_dir
+  for include_dir in "${EXTRA_INCLUDE_DIRS[@]}"; do
+    if [ -f "$include_dir/$rel_path" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+if ! have_cuda_header "thrust/complex.h"; then
+  echo "Missing CUDA Thrust headers after conda install." >&2
+  echo "Expected to find thrust/complex.h under one of: ${EXTRA_INCLUDE_DIRS[*]}" >&2
+  exit 1
+fi
+
+if ! have_cuda_header "nvtx3/nvToolsExt.h"; then
+  echo "Missing NVTX headers after conda install." >&2
+  echo "Expected to find nvtx3/nvToolsExt.h under one of: ${EXTRA_INCLUDE_DIRS[*]}" >&2
+  exit 1
+fi
 
 TORCH_CUDA_VERSION="$(python -c 'import torch; print(torch.version.cuda or "")')"
 NVCC_BIN=""
@@ -150,6 +211,12 @@ python -m pip install more-itertools
 python -m pip install "git+https://github.com/facebookresearch/detectron2.git@${DETECTRON2_REF}" --no-deps
 
 BUILD_ENV=(env "TORCH_CUDA_ARCH_LIST=$TORCH_CUDA_ARCH_LIST" "CUDA_HOME=$CUDA_HOME" "PATH=$PATH" "LD_LIBRARY_PATH=$LD_LIBRARY_PATH")
+if [ -n "${CPATH:-}" ]; then
+  BUILD_ENV+=("CPATH=$CPATH")
+fi
+if [ -n "${CPLUS_INCLUDE_PATH:-}" ]; then
+  BUILD_ENV+=("CPLUS_INCLUDE_PATH=$CPLUS_INCLUDE_PATH")
+fi
 if [ -n "${CC:-}" ] && [ -n "${CXX:-}" ]; then
   BUILD_ENV+=("CC=$CC" "CXX=$CXX")
 fi
