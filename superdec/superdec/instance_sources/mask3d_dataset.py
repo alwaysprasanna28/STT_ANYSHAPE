@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
+import yaml
 from torch.utils.data import Dataset
 
 
@@ -150,6 +151,21 @@ def _normalize_colors(colors: np.ndarray, mean_std):
     return (colors - np.asarray(mean, dtype=np.float32)) / np.asarray(std, dtype=np.float32)
 
 
+def _resolve_color_mean_std(color_mean_std):
+    if isinstance(color_mean_std, (str, Path)) and Path(str(color_mean_std)).exists():
+        with Path(color_mean_std).open("r", encoding="utf-8") as handle:
+            loaded = yaml.safe_load(handle)
+        return tuple(loaded["mean"]), tuple(loaded["std"])
+
+    if isinstance(color_mean_std, dict):
+        return tuple(color_mean_std["mean"]), tuple(color_mean_std["std"])
+
+    if len(color_mean_std) == 2 and len(color_mean_std[0]) == 3 and len(color_mean_std[1]) == 3:
+        return color_mean_std[0], color_mean_std[1]
+
+    raise ValueError("color_mean_std must be a YAML path, {'mean','std'} dict, or ((r,g,b),(r,g,b)) tuple")
+
+
 class ArbitrarySceneDataset(Dataset):
     def __init__(
         self,
@@ -175,7 +191,7 @@ class ArbitrarySceneDataset(Dataset):
         self.num_labels = num_labels
         self.filter_out_classes = filter_out_classes or []
         self.label_offset = label_offset
-        self.color_mean_std = color_mean_std
+        self.color_mean_std = _resolve_color_mean_std(color_mean_std)
 
         self.paths = _resolve_input_paths(input_glob)
         self._data = [{"filepath": str(path), "name": path.stem} for path in self.paths]
