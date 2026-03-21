@@ -3,8 +3,10 @@ from __future__ import annotations
 import os
 import shlex
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Iterable
+from uuid import uuid4
 
 import numpy as np
 
@@ -131,14 +133,19 @@ def build_mask3d_command(
     dataset_name: str = "scannet",
     extra_overrides: Iterable[str] | None = None,
 ) -> list[str]:
+    run_id = uuid4().hex[:8]
+    save_dir = Path(tempfile.gettempdir()) / f"{experiment_name}_{run_id}"
     command = [
         python_executable,
         "main_instance_segmentation.py",
         "general.train_mode=false",
         "general.export=true",
         "logging=offline",
+        f"+general.experiment_id={experiment_name}",
+        f"+general.version={run_id}",
         f"general.checkpoint={Path(checkpoint)}",
         f"general.experiment_name={experiment_name}",
+        f"general.save_dir={save_dir}",
         "data.train_mode=test",
         "data.validation_mode=test",
         "data.test_mode=test",
